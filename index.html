@@ -1122,17 +1122,9 @@
               </div>
               <div class="text-[10px] text-slate-500">${rec.timeLabel}</div>
             </div>
-            ${isMine ? `<button type="button" data-delete-id="${escapeHtml(rec.id)}" class="delete-my-score px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-300 text-[11px] font-bold transition cursor-pointer" title="自分の記録を削除">🗑</button>` : ''}
           </div>
         `;
         els.leaderboardList.appendChild(item);
-      });
-
-      els.leaderboardList.querySelectorAll('.delete-my-score').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const targetId = btn.getAttribute('data-delete-id');
-          if (targetId) deleteMyScore(targetId);
-        });
       });
     }
 
