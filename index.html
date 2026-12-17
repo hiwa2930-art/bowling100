@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>100本ボウリング - 100-PIN BOWLING</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lane-wood-1: #eab364;
+      --lane-wood-2: #d89b48;
+      --gutter-bg: #1e293b;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-arcade {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+    }
+
+    /* ボウリングレーンとアニメーション */
+    .lane-wrapper {
+      perspective: 900px;
+    }
+
+    .bowling-lane {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.08) 0px,
+          rgba(255, 255, 255, 0.08) 2px,
+          transparent 2px,
+          transparent 18px
+        ),
+        linear-gradient(180deg, #b47329 0%, #d99b4e 25%, #eab66d 65%, #f3c882 100%);
+      box-shadow:
+        inset 0 18px 28px rgba(0, 0, 0, 0.45),
+        inset 0 -8px 16px rgba(0, 0, 0, 0.25),
+        0 16px 35px rgba(0, 0, 0, 0.6);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 100本ピン */
+    .bowling-pin {
+      position: relative;
+      border-radius: 50% 50% 42% 42% / 58% 58% 36% 36%;
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 65%, #cbd5e1 100%);
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      transform-origin: bottom center;
+    }
+
+    .bowling-pin::after {
+      content: '';
+      position: absolute;
+      top: 26%;
+      left: 12%;
+      right: 12%;
+      height: 16%;
+      background: #ef4444;
+      border-radius: 2px;
+    }
+
+    .bowling-pin.standing {
+      animation: pinIdle 2.4s ease-in-out infinite alternate;
+    }
+
+    .bowling-pin.fallen {
+      opacity: 0.16;
+      filter: grayscale(0.8);
+      transform: translate(var(--fly-x, 12px), var(--fly-y, -16px)) rotate(var(--fly-rot, 115deg)) scale(0.78);
+    }
+
+    .bowling-pin.just-fallen {
+      animation: pinImpact 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pinIdle {
+      0% { transform: translateY(0px); }
+      100% { transform: translateY(-1px); }
+    }
+
+    @keyframes pinImpact {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg) scale(1.15);
+      }
+      45% {
+        opacity: 0.9;
+        transform: translate(calc(var(--fly-x) * 1.4), calc(var(--fly-y) * 1.5)) rotate(calc(var(--fly-rot) * 1.2)) scale(1.05);
+      }
+      100% {
+        opacity: 0.16;
+        filter: grayscale(0.8);
+        transform: translate(var(--fly-x), var(--fly-y)) rotate(var(--fly-rot)) scale(0.78);
+      }
+    }
+
+    /* ボウリングボール */
+    .bowling-ball {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #38bdf8 0%, #0284c7 42%, #0c4a6e 88%, #082f49 100%);
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55), inset -4px -5px 10px rgba(0, 0, 0, 0.5);
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .bowling-ball::before,
+    .bowling-ball::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #082f49;
+      border-radius: 50%;
+    }
+
+    .bowling-ball::before {
+      top: 10px;
+      left: 16px;
+    }
+
+    .bowling-ball::after {
+      top: 10px;
+      left: 25px;
+    }
+
+    .bowling-ball.rolling {
+      animation: rollBall 0.72s cubic-bezier(0.25, 0.85, 0.45, 1) forwards;
+    }
+
+    @keyframes rollBall {
+      0% {
+        bottom: 12px;
+        transform: translateX(-50%) scale(1.08) rotate(0deg);
+        opacity: 1;
+      }
+      75% {
+        bottom: 62%;
+        transform: translateX(calc(-50% + var(--curve-x, 0px))) scale(0.65) rotate(540deg);
+        opacity: 1;
+      }
+      100% {
+        bottom: 78%;
+        transform: translateX(calc(-50% + var(--curve-x, 0px))) scale(0.48) rotate(720deg);
+        opacity: 0;
+      }
+    }
+
+    /* 画面シェイク（大量倒し演出） */
+    .shake-light {
+      animation: shakeLight 0.35s ease-in-out;
+    }
+
+    .shake-heavy {
+      animation: shakeHeavy 0.55s ease-in-out;
+    }
+
+    @keyframes shakeLight {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 3px); }
+      50% { transform: translate(4px, -3px); }
+      75% { transform: translate(-3px, -2px); }
+    }
+
+    @keyframes shakeHeavy {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-8px, 6px) rotate(-0.8deg); }
+      30% { transform: translate(8px, -6px) rotate(0.8deg); }
+      45% { transform: translate(-7px, -4px) rotate(-0.5deg); }
+      60% { transform: translate(7px, 5px) rotate(0.5deg); }
+      75% { transform: translate(-4px, 3px); }
+    }
+
+    /* ポップイン演出 */
+    @keyframes popBanner {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: popBanner 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 紙吹雪 */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 16px;
+      top: -20px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(105vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-slate-950">
+
+  <!-- トップヘッダー -->
+  <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center shadow-lg shadow-orange-500/30 text-xl font-black text-slate-950">
+          🎳
+        </div>
+        <div>
+          <h1 class="font-arcade text-xl sm:text-2xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 bg-clip-text text-transparent">
+            100本ボウリング
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400">2投の合計で100本全倒しを目指せ！オンライン共有ランキング対応</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="copyShareUrlBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs sm:text-sm font-bold text-emerald-300 transition flex items-center gap-1.5 cursor-pointer">
+          <span>🔗</span>
+          <span id="copyShareUrlLabel">招待URLコピー</span>
+        </button>
+        <button id="toggleOddsBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-amber-300 transition flex items-center gap-1.5 cursor-pointer">
+          <span>📊</span>
+          <span>排出確率表</span>
+        </button>
+        <button id="soundToggleBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition flex items-center gap-1.5 cursor-pointer" title="効果音のオン/オフ">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundLabel">効果音ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main id="appContainer" class="max-w-6xl mx-auto px-4 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- 左側・中央：ボウリングレーン＆コントロール (7カラム) -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- 投球者登録・現在のプレイヤーバー -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div id="playerRegisterView">
+          <label for="playerNameInput" class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-2">
+            投球者を登録してスタート
+          </label>
+          <form id="playerForm" class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="playerNameInput"
+              type="text"
+              maxlength="16"
+              placeholder="名前を入力（例：たろう）"
+              class="flex-1 px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-white font-bold placeholder:text-slate-500 text-base"
+              required
+            />
+            <button
+              type="submit"
+              class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-arcade font-black text-base shadow-lg shadow-orange-500/25 transition active:scale-95 cursor-pointer"
+            >
+              エントリー開始！
+            </button>
+          </form>
+
+          <!-- 最近使ったプレイヤー（クイック選択） -->
+          <div id="recentPlayersBox" class="mt-3 hidden">
+            <p class="text-xs text-slate-400 mb-1.5">最近の投球者（タップで即スタート）：</p>
+            <div id="recentPlayersList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- アクティブプレイヤー表示 -->
+        <div id="activePlayerView" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 flex items-center justify-center font-arcade font-black text-lg text-white shadow-md">
+              🎳
+            </div>
+            <div>
+              <div class="text-xs text-slate-400 font-bold">現在の投球者</div>
+              <div id="currentPlayerName" class="text-lg sm:text-xl font-black text-white tracking-wide">プレイヤー</div>
+            </div>
+          </div>
+          <button
+            id="changePlayerBtn"
+            type="button"
+            class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 transition cursor-pointer"
+          >
+            👤 投球者を変更
+          </button>
+        </div>
+      </div>
+
+      <!-- 2投スコアボード（電光掲示板風） -->
+      <div class="bg-slate-950 border-2 border-slate-800 rounded-2xl p-4 shadow-2xl">
+        <div class="grid grid-cols-4 gap-2 sm:gap-3 text-center">
+          <!-- 1投目 -->
+          <div class="bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-800">
+            <div class="text-[11px] sm:text-xs font-bold text-slate-400 mb-1">1投目</div>
+            <div id="throw1Score" class="font-arcade text-2xl sm:text-3xl font-black text-sky-400">-</div>
+            <div id="throw1Tag" class="text-[10px] text-slate-500 mt-0.5 h-3.5">待機中</div>
+          </div>
+
+          <!-- 2投目 -->
+          <div class="bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-800">
+            <div class="text-[11px] sm:text-xs font-bold text-slate-400 mb-1">2投目</div>
+            <div id="throw2Score" class="font-arcade text-2xl sm:text-3xl font-black text-emerald-400">-</div>
+            <div id="throw2Tag" class="text-[10px] text-slate-500 mt-0.5 h-3.5">待機中</div>
+          </div>
+
+          <!-- 残りピン -->
+          <div class="bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-800">
+            <div class="text-[11px] sm:text-xs font-bold text-slate-400 mb-1">残りピン</div>
+            <div id="remainingPinsDisplay" class="font-arcade text-2xl sm:text-3xl font-black text-slate-200">100</div>
+            <div class="text-[10px] text-slate-500 mt-0.5 h-3.5">/ 100本</div>
+          </div>
+
+          <!-- 合計スコア -->
+          <div class="bg-gradient-to-b from-amber-500/20 to-orange-600/10 rounded-xl p-2.5 sm:p-3 border border-amber-500/40">
+            <div class="text-[11px] sm:text-xs font-bold text-amber-300 mb-1">合計倒した数</div>
+            <div id="totalScoreDisplay" class="font-arcade text-2xl sm:text-3xl font-black text-amber-400">0</div>
+            <div id="totalRankBadge" class="text-[10px] font-bold text-amber-200/80 mt-0.5 h-3.5">目標 100本!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 100本ボウリングレーン -->
+      <div class="lane-wrapper">
+        <div class="bg-slate-900 p-2.5 sm:p-3.5 rounded-3xl border border-slate-800 shadow-2xl">
+          <!-- ガターを含むレーン本体 -->
+          <div class="flex items-stretch rounded-2xl overflow-hidden border-2 border-slate-700 bg-slate-950">
+            <!-- 左ガター -->
+            <div class="w-4 sm:w-7 bg-gradient-to-r from-slate-950 to-slate-800 border-r border-slate-700/80"></div>
+
+            <!-- メインレーン -->
+            <div id="bowlingLane" class="bowling-lane flex-1 pt-4 pb-8 px-2 sm:px-4 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between items-center relative">
+
+              <!-- ピンデッキ（100本の三角形フォーメーション） -->
+              <div class="w-full max-w-[360px] mx-auto z-10">
+                <div class="text-center mb-2">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-slate-950/65 text-[11px] font-bold text-amber-200 backdrop-blur-sm">
+                    100 PINS RACK
+                  </span>
+                </div>
+                <div id="pinsContainer" class="flex flex-col-reverse items-center gap-1 sm:gap-1.5 py-1 select-none"></div>
+              </div>
+
+              <!-- 結果ポップアップバナー（レーン中央オーバーレイ） -->
+              <div id="resultBanner" class="hidden z-30 my-auto text-center px-4 py-3 rounded-2xl bg-slate-950/90 border-2 border-amber-400 shadow-2xl backdrop-blur-md max-w-[92%]">
+                <div id="resultRarity" class="text-xs font-black tracking-wider uppercase text-amber-300 mb-0.5"></div>
+                <div id="resultMainText" class="font-arcade text-2xl sm:text-3xl font-black text-white"></div>
+                <div id="resultSubText" class="text-xs sm:text-sm text-slate-300 mt-1"></div>
+              </div>
+
+              <!-- レーンのスパット（目標矢印）＆ファウルライン -->
+              <div class="w-full mt-4 flex flex-col items-center gap-4 pointer-events-none">
+                <div class="flex justify-center gap-4 sm:gap-6 opacity-55">
+                  <span class="text-amber-950 text-xs font-black">▲</span>
+                  <span class="text-amber-950 text-xs font-black">▲</span>
+                  <span class="text-amber-950 text-xs font-black">▲</span>
+                  <span class="text-amber-950 text-xs font-black">▲</span>
+                  <span class="text-amber-950 text-xs font-black">▲</span>
+                </div>
+                <div class="w-full h-1.5 bg-rose-700/80 rounded-full"></div>
+              </div>
+
+              <!-- ボウリングボール -->
+              <div id="bowlingBall" class="bowling-ball"></div>
+            </div>
+
+            <!-- 右ガター -->
+            <div class="w-4 sm:w-7 bg-gradient-to-l from-slate-950 to-slate-800 border-l border-slate-700/80"></div>
+          </div>
+
+          <!-- アクションボタンエリア -->
+          <div class="mt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              id="throwBtn"
+              type="button"
+              disabled
+              class="w-full sm:w-auto flex-1 max-w-md py-4 px-8 rounded-2xl bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 hover:from-rose-400 hover:to-amber-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-arcade font-black text-lg sm:text-xl shadow-xl shadow-rose-600/25 disabled:shadow-none transition transform active:scale-95 cursor-pointer disabled:cursor-not-allowed"
+            >
+              投球者を登録してください
+            </button>
+
+            <button
+              id="nextGameBtn"
+              type="button"
+              class="hidden w-full sm:w-auto py-4 px-7 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-arcade font-black text-lg shadow-xl shadow-emerald-500/25 transition transform active:scale-95 cursor-pointer"
+            >
+              🔄 次のゲームへ！
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側：共有ランキング＆確率ハイライト (5カラム) -->
+    <aside class="lg:col-span-5 flex flex-col gap-5">
+
+      <!-- 確率ハイライトカード -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="font-arcade font-black text-base text-amber-300 flex items-center gap-1.5">
+            <span>🎲</span>
+            <span>1投ごとの抽選確率</span>
+          </h2>
+          <button id="openOddsLink" type="button" class="text-xs font-bold text-sky-400 hover:text-sky-300 underline cursor-pointer">
+            全確率を見る
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-950/80 border border-amber-500/40 rounded-xl p-2.5 flex justify-between items-center">
+            <span class="font-bold text-amber-300">91〜100本</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-black">各 0.1%</span>
+          </div>
+          <div class="bg-slate-950/80 border border-rose-500/40 rounded-xl p-2.5 flex justify-between items-center">
+            <span class="font-bold text-rose-300">61〜90本</span>
+            <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-black">各 0.2%</span>
+          </div>
+          <div class="bg-slate-950/80 border border-purple-500/30 rounded-xl p-2.5 flex justify-between items-center">
+            <span class="font-bold text-purple-300">51〜60本</span>
+            <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-black">各 0.3%</span>
+          </div>
+          <div class="bg-slate-950/80 border border-sky-500/30 rounded-xl p-2.5 flex justify-between items-center">
+            <span class="font-bold text-sky-300">11〜30本</span>
+            <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-black">各 3.0%</span>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-2.5 leading-relaxed">
+          ※1投目・2投目それぞれで1〜100本を抽選します。2投目で残りピン以上の本数を引いた場合は「全倒し（100本達成）」になります！
+        </p>
+      </div>
+
+      <!-- オンライン共有ランキング -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="font-arcade font-black text-lg text-white flex items-center gap-2">
+              <span>🏆</span>
+              <span>共有ランキング</span>
+            </h2>
+            <p id="syncStatusText" class="text-xs text-emerald-400 flex items-center gap-1.5 mt-0.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              <span>クラウド接続中</span>
+            </p>
+          </div>
+
+          <!-- ルーム切り替え -->
+          <form id="roomForm" class="flex items-center gap-1.5">
+            <label for="roomInput" class="text-xs font-bold text-slate-400">ルーム:</label>
+            <input
+              id="roomInput"
+              type="text"
+              maxlength="20"
+              placeholder="main"
+              class="w-24 sm:w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-xs font-bold text-amber-200"
+            />
+            <button
+              type="submit"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer"
+            >
+              切替
+            </button>
+          </form>
+        </div>
+
+        <!-- ランキングリスト -->
+        <div id="leaderboardList" class="space-y-2 overflow-y-auto max-h-[440px] pr-1">
+          <div class="text-center py-10 px-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+            ランキングを読み込み中...
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 排出確率モーダル -->
+  <div id="oddsModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <h3 class="font-arcade font-black text-xl text-amber-300 flex items-center gap-2">
+          <span>📊</span>
+          <span>倒れる本数の抽選確率表</span>
+        </h3>
+        <button id="closeOddsBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="overflow-hidden rounded-xl border border-slate-800">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-950 text-slate-300 text-xs">
+            <tr>
+              <th class="py-2.5 px-3">倒れる本数</th>
+              <th class="py-2.5 px-3 text-right">1本あたりの確率</th>
+              <th class="py-2.5 px-3 text-right">区間合計</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800 bg-slate-900/60">
+            <tr class="bg-amber-500/10">
+              <td class="py-2 px-3 font-black text-amber-300">91〜100本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-amber-300">各 0.1%</td>
+              <td class="py-2 px-3 text-right text-slate-300">1.0%</td>
+            </tr>
+            <tr class="bg-rose-500/10">
+              <td class="py-2 px-3 font-black text-rose-300">61〜90本（30通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-rose-300">各 0.2%</td>
+              <td class="py-2 px-3 text-right text-slate-300">6.0%</td>
+            </tr>
+            <tr class="bg-purple-500/10">
+              <td class="py-2 px-3 font-bold text-purple-300">51〜60本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-purple-300">各 0.3%</td>
+              <td class="py-2 px-3 text-right text-slate-300">3.0%</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-indigo-300">41〜50本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-indigo-300">各 0.5%</td>
+              <td class="py-2 px-3 text-right text-slate-300">5.0%</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-emerald-300">31〜40本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-emerald-300">各 2.0%</td>
+              <td class="py-2 px-3 text-right text-slate-300">20.0%</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-sky-300">21〜30本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-sky-300">各 3.0%</td>
+              <td class="py-2 px-3 text-right text-slate-300">30.0%</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-sky-300">11〜20本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-sky-300">各 3.0%</td>
+              <td class="py-2 px-3 text-right text-slate-300">30.0%</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-bold text-slate-300">1〜10本（10通り）</td>
+              <td class="py-2 px-3 text-right font-bold text-slate-300">各 0.5%</td>
+              <td class="py-2 px-3 text-right text-slate-300">5.0%</td>
+            </tr>
+          </tbody>
+          <tfoot class="bg-slate-950 font-black text-xs text-amber-300">
+            <tr>
+              <td class="py-2.5 px-3">合計（1〜100本）</td>
+              <td class="py-2.5 px-3 text-right">-</td>
+              <td class="py-2.5 px-3 text-right">100.0%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <p class="text-xs text-slate-400 mt-3">
+        ※1投目と2投目のそれぞれで、上記の確率テーブルに従って独立抽選を行います。
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      deleteDoc,
+      doc,
+      query,
+      where,
+      orderBy,
+      limit,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * Firebase 初期化
+     */
+    const firebaseConfig = {
+      apiKey: "AIzaSyBIWqrQgaQ8GI-bl68Jhw3FZRn8EcVQnCc",
+      authDomain: "bowling-e6cfd.firebaseapp.com",
+      projectId: "bowling-e6cfd",
+      storageBucket: "bowling-e6cfd.firebasestorage.app",
+      messagingSenderId: "127421466743",
+      appId: "1:127421466743:web:df4959f352cf8691c79e72",
+      measurementId: "G-2RESBJSTSV"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try {
+      if (location.protocol !== "file:") {
+        getAnalytics(app);
+      }
+    } catch (_) {}
+
+    const db = getFirestore(app);
+    const scoresCollection = collection(db, "bowling100_scores");
+
+    /**
+     * 100本ボウリング ゲームロジック＆オンラインランキング制御
+     */
+    const PROBABILITY_TABLE = [];
+    for (let pins = 1; pins <= 100; pins++) {
+      let weight = 0;
+      if (pins >= 91) weight = 0.1;
+      else if (pins >= 61) weight = 0.2;
+      else if (pins >= 51) weight = 0.3;
+      else if (pins >= 41) weight = 0.5;
+      else if (pins >= 31) weight = 2.0;
+      else if (pins >= 21) weight = 3.0;
+      else if (pins >= 11) weight = 3.0;
+      else weight = 0.5;
+
+      PROBABILITY_TABLE.push({ pins, weight });
+    }
+
+    function drawKnockedPins() {
+      const totalWeight = PROBABILITY_TABLE.reduce((acc, item) => acc + item.weight, 0);
+      let random = Math.random() * totalWeight;
+      for (const item of PROBABILITY_TABLE) {
+        if (random < item.weight) return item.pins;
+        random -= item.weight;
+      }
+      return 10;
+    }
+
+    function getRollRarity(drawnPins) {
+      if (drawnPins >= 91) return { label: '✨ 超激レア 0.1%枠！ GOD THROW ✨' };
+      if (drawnPins >= 61) return { label: '🔥 激レア 0.2%枠！ SUPER HIT 🔥' };
+      if (drawnPins >= 51) return { label: '⚡ レア 0.3%枠！ GREAT SHOT ⚡' };
+      if (drawnPins >= 41) return { label: '💫 0.5%枠！ NICE ROLL' };
+      if (drawnPins <= 10) return { label: '💦 0.5%枠… スプリット危機！' };
+      return { label: '🎳 SOLID THROW' };
+    }
+
+    // --- Web Audio API サウンド ---
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playRollSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.65);
+
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.7);
+    }
+
+    function playPinCrashSound(pinsCount) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const hitCount = Math.min(14, Math.max(3, Math.ceil(pinsCount / 7)));
+      for (let i = 0; i < hitCount; i++) {
+        const delay = i * 0.028;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'sine' : 'square';
+        const baseFreq = 520 + Math.random() * 680;
+        osc.frequency.setValueAtTime(baseFreq, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(140, now + delay + 0.14);
+
+        gain.gain.setValueAtTime(0.08, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.15);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.16);
+      }
+
+      if (pinsCount >= 61) {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + 0.12 + idx * 0.08);
+          gain.gain.setValueAtTime(0.12, now + 0.12 + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55 + idx * 0.08);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + 0.12 + idx * 0.08);
+          osc.stop(now + 0.56 + idx * 0.08);
+        });
+      }
+    }
+
+    // --- 状態管理 ---
+    const STORAGE_PLAYERS_KEY = 'bowling100_recent_players_v1';
+    const STORAGE_MY_DOCS_KEY = 'bowling100_my_doc_ids_v1';
+
+    function getInitialRoom() {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = (params.get('room') || 'main').trim().slice(0, 20);
+      return roomParam || 'main';
+    }
+
+    let state = {
+      room: getInitialRoom(),
+      playerName: '',
+      throwIndex: 0,
+      throw1Knocked: null,
+      throw2Knocked: null,
+      standingPins: new Set(),
+      isAnimating: false,
+      records: [],
+      recentPlayers: [],
+      myDocIds: new Set()
+    };
+
+    let unsubscribeLeaderboard = null;
+
+    // --- DOM参照 ---
+    const els = {
+      appContainer: document.getElementById('appContainer'),
+      playerRegisterView: document.getElementById('playerRegisterView'),
+      activePlayerView: document.getElementById('activePlayerView'),
+      playerForm: document.getElementById('playerForm'),
+      playerNameInput: document.getElementById('playerNameInput'),
+      currentPlayerName: document.getElementById('currentPlayerName'),
+      changePlayerBtn: document.getElementById('changePlayerBtn'),
+      recentPlayersBox: document.getElementById('recentPlayersBox'),
+      recentPlayersList: document.getElementById('recentPlayersList'),
+      throw1Score: document.getElementById('throw1Score'),
+      throw1Tag: document.getElementById('throw1Tag'),
+      throw2Score: document.getElementById('throw2Score'),
+      throw2Tag: document.getElementById('throw2Tag'),
+      remainingPinsDisplay: document.getElementById('remainingPinsDisplay'),
+      totalScoreDisplay: document.getElementById('totalScoreDisplay'),
+      totalRankBadge: document.getElementById('totalRankBadge'),
+      pinsContainer: document.getElementById('pinsContainer'),
+      bowlingBall: document.getElementById('bowlingBall'),
+      throwBtn: document.getElementById('throwBtn'),
+      nextGameBtn: document.getElementById('nextGameBtn'),
+      resultBanner: document.getElementById('resultBanner'),
+      resultRarity: document.getElementById('resultRarity'),
+      resultMainText: document.getElementById('resultMainText'),
+      resultSubText: document.getElementById('resultSubText'),
+      leaderboardList: document.getElementById('leaderboardList'),
+      syncStatusText: document.getElementById('syncStatusText'),
+      roomForm: document.getElementById('roomForm'),
+      roomInput: document.getElementById('roomInput'),
+      copyShareUrlBtn: document.getElementById('copyShareUrlBtn'),
+      copyShareUrlLabel: document.getElementById('copyShareUrlLabel'),
+      toggleOddsBtn: document.getElementById('toggleOddsBtn'),
+      openOddsLink: document.getElementById('openOddsLink'),
+      oddsModal: document.getElementById('oddsModal'),
+      closeOddsBtn: document.getElementById('closeOddsBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundIcon: document.getElementById('soundIcon'),
+      soundLabel: document.getElementById('soundLabel')
+    };
+
+    // --- 100本ピン構築 ---
+    function buildPinRack() {
+      els.pinsContainer.innerHTML = '';
+      let pinId = 1;
+      const rowCounts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 9];
+
+      rowCounts.forEach((count, rowIndex) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex items-center justify-center gap-1.5 sm:gap-2';
+
+        for (let i = 0; i < count; i++) {
+          const pinEl = document.createElement('div');
+          pinEl.id = `pin-${pinId}`;
+          pinEl.dataset.pinId = String(pinId);
+          const scale = 1 - rowIndex * 0.015;
+          pinEl.style.width = `${Math.max(9, Math.round(13 * scale))}px`;
+          pinEl.style.height = `${Math.max(17, Math.round(24 * scale))}px`;
+          pinEl.className = 'bowling-pin standing';
+          rowDiv.appendChild(pinEl);
+          pinId++;
+        }
+
+        els.pinsContainer.appendChild(rowDiv);
+      });
+    }
+
+    function resetPinsState() {
+      state.standingPins.clear();
+      for (let i = 1; i <= 100; i++) {
+        state.standingPins.add(i);
+        const pinEl = document.getElementById(`pin-${i}`);
+        if (pinEl) {
+          pinEl.className = 'bowling-pin standing';
+          pinEl.style.removeProperty('--fly-x');
+          pinEl.style.removeProperty('--fly-y');
+          pinEl.style.removeProperty('--fly-rot');
+        }
+      }
+    }
+
+    function knockDownVisualPins(countToKnock) {
+      if (countToKnock <= 0) return;
+      const standingArray = Array.from(state.standingPins);
+      standingArray.sort((a, b) => (a + Math.random() * 35) - (b + Math.random() * 35));
+      const targets = standingArray.slice(0, countToKnock);
+
+      targets.forEach((pinId) => {
+        state.standingPins.delete(pinId);
+        const pinEl = document.getElementById(`pin-${pinId}`);
+        if (pinEl) {
+          const flyX = (Math.random() > 0.5 ? 1 : -1) * (14 + Math.random() * 34);
+          const flyY = -(10 + Math.random() * 28);
+          const flyRot = (Math.random() > 0.5 ? 1 : -1) * (80 + Math.random() * 140);
+          pinEl.style.setProperty('--fly-x', `${flyX.toFixed(1)}px`);
+          pinEl.style.setProperty('--fly-y', `${flyY.toFixed(1)}px`);
+          pinEl.style.setProperty('--fly-rot', `${flyRot.toFixed(0)}deg`);
+          pinEl.classList.remove('standing');
+          pinEl.classList.add('just-fallen');
+        }
+      });
+    }
+
+    function spawnConfetti(amount = 45) {
+      const colors = ['#fbbf24', '#f87171', '#38bdf8', '#34d399', '#c084fc', '#fb923c'];
+      for (let i = 0; i < amount; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = `${1.8 + Math.random() * 1.8}s`;
+        piece.style.animationDelay = `${Math.random() * 0.35}s`;
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 4000);
+      }
+    }
+
+    // --- ローカル補助保存（最近使った名前・自分が投稿したスコアID） ---
+    function loadLocalMeta() {
+      try {
+        const rawPlayers = localStorage.getItem(STORAGE_PLAYERS_KEY);
+        if (rawPlayers) state.recentPlayers = JSON.parse(rawPlayers);
+
+        const rawDocs = localStorage.getItem(STORAGE_MY_DOCS_KEY);
+        if (rawDocs) state.myDocIds = new Set(JSON.parse(rawDocs));
+      } catch (_) {
+        state.recentPlayers = [];
+        state.myDocIds = new Set();
+      }
+    }
+
+    function saveRecentPlayer(name) {
+      state.recentPlayers = [name, ...state.recentPlayers.filter((n) => n !== name)].slice(0, 6);
+      try {
+        localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(state.recentPlayers));
+      } catch (_) {}
+      renderRecentPlayers();
+    }
+
+    function saveMyDocId(docId) {
+      state.myDocIds.add(docId);
+      try {
+        localStorage.setItem(STORAGE_MY_DOCS_KEY, JSON.stringify(Array.from(state.myDocIds).slice(-100)));
+      } catch (_) {}
+    }
+
+    function removeMyDocId(docId) {
+      state.myDocIds.delete(docId);
+      try {
+        localStorage.setItem(STORAGE_MY_DOCS_KEY, JSON.stringify(Array.from(state.myDocIds)));
+      } catch (_) {}
+    }
+
+    // --- Firestore 共有ランキング連携 ---
+    function setSyncStatus(text, isError = false) {
+      els.syncStatusText.className = `text-xs flex items-center gap-1.5 mt-0.5 ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
+      els.syncStatusText.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${isError ? 'bg-rose-400' : 'bg-emerald-400'} inline-block"></span>
+        <span>${escapeHtml(text)}</span>
+      `;
+    }
+
+    function subscribeToRoomLeaderboard(roomName) {
+      if (unsubscribeLeaderboard) {
+        unsubscribeLeaderboard();
+        unsubscribeLeaderboard = null;
+      }
+
+      els.roomInput.value = roomName;
+      setSyncStatus(`ルーム「${roomName}」と同期中...`);
+
+      // インデックス未作成でも確実に動くよう room で絞り込み、クライアント側でソート
+      const q = query(
+        scoresCollection,
+        where("room", "==", roomName),
+        limit(100)
+      );
+
+      unsubscribeLeaderboard = onSnapshot(
+        q,
+        (snapshot) => {
+          const list = snapshot.docs.map((docSnap) => {
+            const data = docSnap.data();
+            const dateObj = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+            const timeLabel = `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
+            return {
+              id: docSnap.id,
+              name: data.name || '匿名プレイヤー',
+              throw1: Number(data.throw1 ?? 0),
+              throw2: data.throw2 === null || data.throw2 === undefined ? null : Number(data.throw2),
+              total: Number(data.total ?? 0),
+              timestamp: dateObj.getTime(),
+              timeLabel
+            };
+          });
+
+          list.sort((a, b) => {
+            if (b.total !== a.total) return b.total - a.total;
+            if (b.throw1 !== a.throw1) return b.throw1 - a.throw1;
+            return b.timestamp - a.timestamp;
+          });
+
+          state.records = list.slice(0, 50);
+          setSyncStatus(`ルーム「${roomName}」リアルタイム共有中`);
+          renderLeaderboard();
+        },
+        (err) => {
+          console.error("Firestore購読エラー:", err);
+          setSyncStatus("Firestore接続エラー（ルールや設定を確認してください）", true);
+          els.leaderboardList.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-2xl bg-rose-950/40 border border-rose-500/40 text-xs text-rose-200">
+              ランキングの取得に失敗しました。FirebaseコンソールでFirestore Databaseが有効か確認してください。
+            </div>
+          `;
+        }
+      );
+    }
+
+    async function saveScoreToFirestore(record) {
+      try {
+        setSyncStatus("スコアを送信中...");
+        const docRef = await addDoc(scoresCollection, {
+          room: state.room,
+          name: record.name,
+          throw1: record.throw1,
+          throw2: record.throw2,
+          total: record.total,
+          createdAt: serverTimestamp()
+        });
+        saveMyDocId(docRef.id);
+        setSyncStatus(`ルーム「${state.room}」に保存完了！`);
+      } catch (err) {
+        console.error("スコア保存エラー:", err);
+        setSyncStatus("スコアの保存に失敗しました", true);
+      }
+    }
+
+    async function deleteMyScore(docId) {
+      if (!state.myDocIds.has(docId)) return;
+      try {
+        await deleteDoc(doc(db, "bowling100_scores", docId));
+        removeMyDocId(docId);
+      } catch (err) {
+        console.error("スコア削除エラー:", err);
+      }
+    }
+
+    // --- UI更新 ---
+    function renderRecentPlayers() {
+      if (state.recentPlayers.length === 0) {
+        els.recentPlayersBox.classList.add('hidden');
+        return;
+      }
+      els.recentPlayersBox.classList.remove('hidden');
+      els.recentPlayersList.innerHTML = '';
+      state.recentPlayers.forEach((name) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-3 py-1 rounded-full bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer';
+        btn.textContent = name;
+        btn.addEventListener('click', () => startPlayerSession(name));
+        els.recentPlayersList.appendChild(btn);
+      });
+    }
+
+    function updateScoreboardUI() {
+      const t1 = state.throw1Knocked;
+      const t2 = state.throw2Knocked;
+      const total = (t1 || 0) + (t2 || 0);
+      const remaining = 100 - total;
+
+      els.throw1Score.textContent = t1 !== null ? `${t1}` : '-';
+      els.throw2Score.textContent = t2 !== null ? `${t2}` : '-';
+      els.remainingPinsDisplay.textContent = `${remaining}`;
+      els.totalScoreDisplay.textContent = `${total}`;
+
+      if (total === 100 && state.throwIndex === 1) {
+        els.totalRankBadge.textContent = '👑 100本ストライク！';
+      } else if (total === 100) {
+        els.totalRankBadge.textContent = '🎉 100本全倒し達成！';
+      } else if (total >= 80) {
+        els.totalRankBadge.textContent = '🔥 ハイスコア！';
+      } else {
+        els.totalRankBadge.textContent = '目標 100本!';
+      }
+
+      if (!state.playerName) {
+        els.throwBtn.disabled = true;
+        els.throwBtn.textContent = '投球者を登録してください';
+        els.throwBtn.classList.remove('hidden');
+        els.nextGameBtn.classList.add('hidden');
+      } else if (state.throwIndex === 0) {
+        els.throwBtn.disabled = state.isAnimating;
+        els.throwBtn.textContent = '🎳 1投目を投げる！';
+        els.throwBtn.classList.remove('hidden');
+        els.nextGameBtn.classList.add('hidden');
+        els.throw1Tag.textContent = '準備OK';
+        els.throw2Tag.textContent = '待機中';
+      } else if (state.throwIndex === 1) {
+        els.throwBtn.disabled = state.isAnimating;
+        els.throwBtn.textContent = `🎳 2投目を投げる！（残り${remaining}本）`;
+        els.throwBtn.classList.remove('hidden');
+        els.nextGameBtn.classList.add('hidden');
+        els.throw2Tag.textContent = '準備OK';
+      } else {
+        els.throwBtn.classList.add('hidden');
+        els.nextGameBtn.classList.remove('hidden');
+      }
+    }
+
+    function renderLeaderboard() {
+      if (state.records.length === 0) {
+        els.leaderboardList.innerHTML = `
+          <div class="text-center py-10 px-4 rounded-2xl bg-slate-950/60 border border-dashed border-slate-800">
+            <div class="text-3xl mb-2">🎳</div>
+            <p class="text-sm font-bold text-slate-300">ルーム「${escapeHtml(state.room)}」にまだ記録がありません</p>
+            <p class="text-xs text-slate-500 mt-1">招待URLを仲間に送って、みんなで100本を目指そう！</p>
+          </div>
+        `;
+        return;
+      }
+
+      els.leaderboardList.innerHTML = '';
+      state.records.forEach((rec, index) => {
+        const rank = index + 1;
+        let rankBadge = `<span class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 font-arcade font-black text-xs flex items-center justify-center">${rank}</span>`;
+        let cardBorder = 'border-slate-800 bg-slate-950/70';
+
+        if (rank === 1) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 font-arcade font-black text-sm flex items-center justify-center shadow">1</span>`;
+          cardBorder = 'border-amber-500/50 bg-amber-500/10';
+        } else if (rank === 2) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-gradient-to-br from-slate-200 to-slate-400 text-slate-950 font-arcade font-black text-sm flex items-center justify-center">2</span>`;
+          cardBorder = 'border-slate-500/40 bg-slate-800/40';
+        } else if (rank === 3) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-amber-700 text-white font-arcade font-black text-sm flex items-center justify-center">3</span>`;
+          cardBorder = 'border-orange-500/40 bg-orange-950/20';
+        }
+
+        const isPerfect = rec.total === 100;
+        const isMine = state.myDocIds.has(rec.id);
+        const t2Display = rec.throw2 === null ? 'ストライク!' : `${rec.throw2}本`;
+
+        const item = document.createElement('div');
+        item.className = `p-3 rounded-xl border ${cardBorder} flex items-center justify-between gap-2 transition`;
+        item.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${rankBadge}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-black text-sm text-white truncate">${escapeHtml(rec.name)}</span>
+                ${isPerfect ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">100達成</span>' : ''}
+                ${isMine ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-bold shrink-0">あなた</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">
+                1投目: <strong class="text-sky-300">${rec.throw1}本</strong> / 2投目: <strong class="text-emerald-300">${t2Display}</strong>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="text-right">
+              <div class="font-arcade text-xl font-black ${isPerfect ? 'text-amber-300' : 'text-white'}">
+                ${rec.total}<span class="text-xs font-bold text-slate-400 ml-0.5">本</span>
+              </div>
+              <div class="text-[10px] text-slate-500">${rec.timeLabel}</div>
+            </div>
+            ${isMine ? `<button type="button" data-delete-id="${escapeHtml(rec.id)}" class="delete-my-score px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-300 text-[11px] font-bold transition cursor-pointer" title="自分の記録を削除">🗑</button>` : ''}
+          </div>
+        `;
+        els.leaderboardList.appendChild(item);
+      });
+
+      els.leaderboardList.querySelectorAll('.delete-my-score').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-delete-id');
+          if (targetId) deleteMyScore(targetId);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // --- ゲーム進行 ---
+    function startPlayerSession(name) {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      state.playerName = trimmed;
+      saveRecentPlayer(trimmed);
+
+      els.currentPlayerName.textContent = trimmed;
+      els.playerRegisterView.classList.add('hidden');
+      els.activePlayerView.classList.remove('hidden');
+      els.activePlayerView.classList.add('flex');
+
+      startNewGameForCurrentPlayer();
+    }
+
+    function startNewGameForCurrentPlayer() {
+      state.throwIndex = 0;
+      state.throw1Knocked = null;
+      state.throw2Knocked = null;
+      state.isAnimating = false;
+      els.resultBanner.classList.add('hidden');
+      resetPinsState();
+      updateScoreboardUI();
+    }
+
+    function executeThrow() {
+      if (!state.playerName || state.isAnimating || state.throwIndex >= 2) return;
+
+      state.isAnimating = true;
+      els.resultBanner.classList.add('hidden');
+      updateScoreboardUI();
+
+      const drawnPins = drawKnockedPins();
+      const rarity = getRollRarity(drawnPins);
+
+      const curveOffset = Math.round((Math.random() - 0.5) * 28);
+      els.bowlingBall.style.setProperty('--curve-x', `${curveOffset}px`);
+      els.bowlingBall.classList.remove('rolling');
+      void els.bowlingBall.offsetWidth;
+      els.bowlingBall.classList.add('rolling');
+      playRollSound();
+
+      setTimeout(async () => {
+        const remainingBefore = state.standingPins.size;
+        const actualKnocked = Math.min(drawnPins, remainingBefore);
+
+        knockDownVisualPins(actualKnocked);
+        playPinCrashSound(actualKnocked);
+
+        els.appContainer.classList.remove('shake-light', 'shake-heavy');
+        void els.appContainer.offsetWidth;
+        if (actualKnocked >= 50) {
+          els.appContainer.classList.add('shake-heavy');
+        } else if (actualKnocked >= 25) {
+          els.appContainer.classList.add('shake-light');
+        }
+
+        if (state.throwIndex === 0) {
+          state.throw1Knocked = actualKnocked;
+          els.throw1Tag.textContent = `抽選: ${drawnPins}本`;
+
+          if (actualKnocked === 100) {
+            state.throwIndex = 2;
+            showResultBanner(
+              '👑 奇跡の0.1%達成！ 👑',
+              '100本ストライク！！',
+              `${state.playerName}さん、1投目で全100本を粉砕！`
+            );
+            spawnConfetti(80);
+            await saveScoreToFirestore({
+              name: state.playerName,
+              throw1: 100,
+              throw2: null,
+              total: 100
+            });
+          } else {
+            state.throwIndex = 1;
+            showResultBanner(
+              rarity.label,
+              `1投目：${actualKnocked}本 倒した！`,
+              `残り ${100 - actualKnocked}本！ 2投目で全倒しを狙おう！`
+            );
+            if (drawnPins >= 61) spawnConfetti(35);
+          }
+        } else {
+          state.throw2Knocked = actualKnocked;
+          state.throwIndex = 2;
+          const totalKnocked = state.throw1Knocked + actualKnocked;
+
+          const wasCapped = drawnPins > remainingBefore;
+          els.throw2Tag.textContent = wasCapped ? `抽選${drawnPins}→${actualKnocked}本` : `抽選: ${drawnPins}本`;
+
+          if (totalKnocked === 100) {
+            showResultBanner(
+              wasCapped ? `抽選 ${drawnPins}本でオーバーキル！` : rarity.label,
+              '🎉 100本全倒し達成！ 🎉',
+              `1投目(${state.throw1Knocked}) + 2投目(${actualKnocked}) = 合計100本！`
+            );
+            spawnConfetti(70);
+          } else {
+            showResultBanner(
+              rarity.label,
+              `合計 ${totalKnocked}本 達成！`,
+              `1投目 ${state.throw1Knocked}本 ＋ 2投目 ${actualKnocked}本（残り${100 - totalKnocked}本）`
+            );
+            if (drawnPins >= 61) spawnConfetti(30);
+          }
+
+          await saveScoreToFirestore({
+            name: state.playerName,
+            throw1: state.throw1Knocked,
+            throw2: state.throw2Knocked,
+            total: totalKnocked
+          });
+        }
+
+        state.isAnimating = false;
+        updateScoreboardUI();
+      }, 620);
+    }
+
+    function showResultBanner(rarityText, mainText, subText) {
+      els.resultRarity.textContent = rarityText;
+      els.resultMainText.textContent = mainText;
+      els.resultSubText.textContent = subText;
+      els.resultBanner.classList.remove('hidden', 'animate-pop');
+      void els.resultBanner.offsetWidth;
+      els.resultBanner.classList.add('animate-pop');
+    }
+
+    // --- イベントリスナー ---
+    els.playerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      startPlayerSession(els.playerNameInput.value);
+      els.playerNameInput.value = '';
+    });
+
+    els.changePlayerBtn.addEventListener('click', () => {
+      if (state.isAnimating) return;
+      state.playerName = '';
+      state.throwIndex = 0;
+      state.throw1Knocked = null;
+      state.throw2Knocked = null;
+      els.resultBanner.classList.add('hidden');
+      resetPinsState();
+
+      els.activePlayerView.classList.add('hidden');
+      els.activePlayerView.classList.remove('flex');
+      els.playerRegisterView.classList.remove('hidden');
+      els.playerNameInput.focus();
+      updateScoreboardUI();
+    });
+
+    els.throwBtn.addEventListener('click', executeThrow);
+    els.nextGameBtn.addEventListener('click', startNewGameForCurrentPlayer);
+
+    // ルーム切り替え
+    els.roomForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nextRoom = (els.roomInput.value || 'main').trim().slice(0, 20) || 'main';
+      state.room = nextRoom;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', nextRoom);
+      window.history.replaceState({}, '', url.toString());
+      subscribeToRoomLeaderboard(nextRoom);
+    });
+
+    // 招待URLコピー
+    els.copyShareUrlBtn.addEventListener('click', async () => {
+      const shareUrl = window.location.href;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        els.copyShareUrlLabel.textContent = 'コピー済み！';
+        setTimeout(() => {
+          els.copyShareUrlLabel.textContent = '招待URLコピー';
+        }, 1800);
+      } catch (_) {
+        els.copyShareUrlLabel.textContent = 'URLを確認してください';
+        setTimeout(() => {
+          els.copyShareUrlLabel.textContent = '招待URLコピー';
+        }, 1800);
+      }
+    });
+
+    // 確率表モーダル
+    const openOdds = () => els.oddsModal.classList.remove('hidden');
+    const closeOdds = () => els.oddsModal.classList.add('hidden');
+    els.toggleOddsBtn.addEventListener('click', openOdds);
+    els.openOddsLink.addEventListener('click', openOdds);
+    els.closeOddsBtn.addEventListener('click', closeOdds);
+    els.oddsModal.addEventListener('click', (e) => {
+      if (e.target === els.oddsModal) closeOdds();
+    });
+
+    // サウンド切り替え
+    els.soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      els.soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      els.soundLabel.textContent = soundEnabled ? '効果音ON' : '効果音OFF';
+    });
+
+    // --- 初期化 ---
+    loadLocalMeta();
+    buildPinRack();
+    resetPinsState();
+    renderRecentPlayers();
+    updateScoreboardUI();
+    subscribeToRoomLeaderboard(state.room);
+  </script>
+</body>
+</html>
